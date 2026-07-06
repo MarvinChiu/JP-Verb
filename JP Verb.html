@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日文動詞變化練習</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .question-box {
+            background-color: #eef2f3;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .verb {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        .form-type {
+            font-size: 18px;
+            color: #e67e22;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 80%;
+            padding: 12px;
+            font-size: 18px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #3498db;
+        }
+        .btn-group {
+            margin-top: 15px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background 0.2s;
+        }
+        .btn-submit { background-color: #2ecc71; color: white; }
+        .btn-submit:hover { background-color: #27ae60; }
+        .btn-next { background-color: #3498db; color: white; }
+        .btn-next:hover { background-color: #2980b9; }
+        
+        .result {
+            margin-top: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            min-height: 30px;
+        }
+        .correct { color: #2ecc71; }
+        .wrong { color: #e74c3c; }
+        .hint { font-size: 14px; color: #7f8c8d; font-weight: normal; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>動詞變化隨機測驗</h1>
+    
+    <div class="question-box">
+        <div id="question-verb" class="verb">讀取資料中...</div>
+        <div id="question-form" class="form-type">--</div>
+    </div>
+
+    <input type="text" id="user-answer" placeholder="請輸入平假名答案..." autocomplete="off">
+    
+    <div class="btn-group">
+        <button class="btn-submit" onclick="checkAnswer()">送出答案</button>
+        <button class="btn-next" onclick="nextQuestion()">下一題</button>
+    </div>
+
+    <div id="result-message" class="result"></div>
+</div>
+
+<script>
+    let verbData = [];
+    let currentQuestion = {};
+
+    // 利用 Google JSONP 回呼函式處理，完美繞過瀏覽器限制
+    function handleGoogleData(data) {
+        try {
+            const rows = data.table.rows;
+            const cols = data.table.cols;
+            const headers = cols.map(col => col.label ? col.label.trim() : "");
+
+            for (let i = 0; i < rows.length; i++) {
+                const cells = rows[i].c;
+                if (!cells || !cells[0] || !cells[0].v) continue;
+                
+                const verbObj = {
+                    word: cells[0].v.toString().trim(),
+                    changes: {}
+                };
+                
+                for (let j = 1; j < cells.length; j++) {
+                    if (cells[j] && cells[j].v && headers[j]) {
+                        verbObj.changes[headers[j]] = cells[j].v.toString().trim();
+                    }
+                }
+                verbData.push(verbObj);
+            }
+            nextQuestion();
+        } catch (e) {
+            showError();
+        }
+    }
+
+    function showError() {
+        document.getElementById("question-verb").innerText = "錯誤！";
+        document.getElementById("question-form").innerText = "資料格式解析失敗";
+    }
+
+    function nextQuestion() {
+        if (verbData.length === 0) {
+            document.getElementById("question-verb").innerText = "無資料";
+            return;
+        }
+
+        document.getElementById("user-answer").value = "";
+        document.getElementById("result-message").innerHTML = "";
+        
+        const randomVerb = verbData[Math.floor(Math.random() * verbData.length)];
+        const forms = Object.keys(randomVerb.changes);
+        
+        if(forms.length === 0) {
+            nextQuestion();
+            return;
+        }
+        
+        const randomForm = forms[Math.floor(Math.random() * forms.length)];
+        
+        currentQuestion = {
+            word: randomVerb.word,
+            form: randomForm,
+            correctAnswer: randomVerb.changes[randomForm]
+        };
+        
+            document.getElementById("question-verb").innerText = currentQuestion.word;
+            document.getElementById("question-form").innerText = currentQuestion.form;
+            document.getElementById("user-answer").focus();
+    }
+
+    function checkAnswer() {
+        const userAnswer = document.getElementById("user-answer").value.trim();
+        const resultBox = document.getElementById("result-message");
+        
+        if (!userAnswer) {
+            resultBox.innerHTML = "<span class='wrong'>請輸入答案！</span>";
+            return;
+        }
+
+        if (userAnswer === currentQuestion.correctAnswer) {
+            resultBox.innerHTML = "<span class='correct'>🎉 正確！</span>";
+        } else {
+            resultBox.innerHTML = `<span class='wrong'>❌ 錯誤！</span><div class='hint'>正確答案是：${currentQuestion.correctAnswer}</div>`;
+        }
+    }
+
+    document.getElementById("user-answer").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+            if (document.getElementById("result-message").innerHTML !== "") {
+                nextQuestion();
+            } else {
+                checkAnswer();
+            }
+        }
+    });
+</script>
+
+<script src="https://docs.google.com/spreadsheets/d/1RyRLZB1_FuHddrRK4xCIJ6HdAzbsB7GiJSe7Aes-lw4/gviz/tq?tqx=responseHandler:handleGoogleData"></script>
+
+</body>
+</html>

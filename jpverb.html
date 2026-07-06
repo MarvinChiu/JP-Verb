@@ -110,45 +110,55 @@
     let verbData = [];
     let currentQuestion = {};
 
-    // 利用 Google JSONP 回呼函式處理，完美繞過瀏覽器限制
+    // 定義試算表欄位的對應名稱（直接照順序讀取欄位，防止名稱對不上的問題）
+    const formLabels = [
+        "中文意思", "原形肯定", "て型", "原形否定", "原形過去肯定", 
+        "原形過去否定", "使役形", "被動形", "能力形", "命令形", "假定形", "意向形"
+    ];
+
+    // 本地測試與 GitHub 通用的 JSONP 回呼函式
     function handleGoogleData(data) {
         try {
             const rows = data.table.rows;
-            const cols = data.table.cols;
-            const headers = cols.map(col => col.label ? col.label.trim() : "");
+            if (!rows || rows.length <= 1) {
+                document.getElementById("question-verb").innerText = "無資料";
+                document.getElementById("question-form").innerText = "試算表中似乎沒有資料列";
+                return;
+            }
 
-            for (let i = 0; i < rows.length; i++) {
+            // 從第二列（索引 1）開始讀取真正的動詞資料，跳過第一列標題
+            for (let i = 1; i < rows.length; i++) {
                 const cells = rows[i].c;
-                if (!cells || !cells[0] || !cells[0].v) continue;
+                if (!cells || !cells[0] || cells[0].v === null) continue; // 略過空白列
                 
                 const verbObj = {
                     word: cells[0].v.toString().trim(),
                     changes: {}
                 };
                 
+                // 依序抓取後面的欄位
                 for (let j = 1; j < cells.length; j++) {
-                    if (cells[j] && cells[j].v && headers[j]) {
-                        verbObj.changes[headers[j]] = cells[j].v.toString().trim();
+                    if (cells[j] && cells[j].v !== null && formLabels[j]) {
+                        verbObj.changes[formLabels[j]] = cells[j].v.toString().trim();
                     }
                 }
                 verbData.push(verbObj);
             }
+            
+            if (verbData.length === 0) {
+                throw new Error("沒有抓到任何有效的動詞資料");
+            }
+
             nextQuestion();
         } catch (e) {
-            showError();
+            console.error(e);
+            document.getElementById("question-verb").innerText = "錯誤！";
+            document.getElementById("question-form").innerText = "資料解析失敗，請確認表格內容是否正確。";
         }
-    }
-
-    function showError() {
-        document.getElementById("question-verb").innerText = "錯誤！";
-        document.getElementById("question-form").innerText = "資料格式解析失敗";
     }
 
     function nextQuestion() {
-        if (verbData.length === 0) {
-            document.getElementById("question-verb").innerText = "無資料";
-            return;
-        }
+        if (verbData.length === 0) return;
 
         document.getElementById("user-answer").value = "";
         document.getElementById("result-message").innerHTML = "";
@@ -156,7 +166,7 @@
         const randomVerb = verbData[Math.floor(Math.random() * verbData.length)];
         const forms = Object.keys(randomVerb.changes);
         
-        if(forms.length === 0) {
+        if (forms.length === 0) {
             nextQuestion();
             return;
         }
@@ -169,9 +179,9 @@
             correctAnswer: randomVerb.changes[randomForm]
         };
         
-            document.getElementById("question-verb").innerText = currentQuestion.word;
-            document.getElementById("question-form").innerText = currentQuestion.form;
-            document.getElementById("user-answer").focus();
+        document.getElementById("question-verb").innerText = currentQuestion.word;
+        document.getElementById("question-form").innerText = currentQuestion.form;
+        document.getElementById("user-answer").focus();
     }
 
     function checkAnswer() {

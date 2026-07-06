@@ -110,50 +110,62 @@
     let verbData = [];
     let currentQuestion = {};
 
-    // 定義試算表欄位的對應名稱（直接照順序讀取欄位，防止名稱對不上的問題）
-    const formLabels = [
-        "中文意思", "原形肯定", "て型", "原形否定", "原形過去肯定", 
-        "原形過去否定", "使役形", "被動形", "能力形", "命令形", "假定形", "意向形"
-    ];
-
-    // 本地測試與 GitHub 通用的 JSONP 回呼函式
+    // 終極全自動解析函式：無視欄位名稱，直接暴風掃描
     function handleGoogleData(data) {
         try {
             const rows = data.table.rows;
-            if (!rows || rows.length <= 1) {
+            if (!rows || rows.length < 2) {
                 document.getElementById("question-verb").innerText = "無資料";
-                document.getElementById("question-form").innerText = "試算表中似乎沒有資料列";
+                document.getElementById("question-form").innerText = "請在試算表中填寫至少一列動詞";
                 return;
             }
 
-            // 從第二列（索引 1）開始讀取真正的動詞資料，跳過第一列標題
+            // 1. 全自動抓取第一列作為「變化型態名稱」
+            let formLabels = [];
+            const headerCells = rows[0].c;
+            for (let j = 0; j < headerCells.length; j++) {
+                if (headerCells[j] && headerCells[j].v !== null) {
+                    formLabels.push(headerCells[j].v.toString().trim());
+                } else {
+                    formLabels.push("未命名型態 " + j);
+                }
+            }
+
+            // 2. 開始抓取第二列以後的日文資料
             for (let i = 1; i < rows.length; i++) {
                 const cells = rows[i].c;
-                if (!cells || !cells[0] || cells[0].v === null) continue; // 略過空白列
+                // 確保這一橫列有資料，且第一欄（動詞中文）不是空的
+                if (!cells || !cells[0] || cells[0].v === null || cells[0].v.toString().trim() === "") continue;
                 
                 const verbObj = {
                     word: cells[0].v.toString().trim(),
                     changes: {}
                 };
                 
-                // 依序抓取後面的欄位
+                // 掃描這一列後面的每一格
                 for (let j = 1; j < cells.length; j++) {
-                    if (cells[j] && cells[j].v !== null && formLabels[j]) {
+                    if (cells[j] && cells[j].v !== null && cells[j].v.toString().trim() !== "" && formLabels[j]) {
                         verbObj.changes[formLabels[j]] = cells[j].v.toString().trim();
                     }
                 }
-                verbData.push(verbObj);
+                
+                // 只有當這個動詞至少有一個變化答案時，才加入題目池
+                if (Object.keys(verbObj.changes).length > 0) {
+                    verbData.push(verbObj);
+                }
             }
             
             if (verbData.length === 0) {
-                throw new Error("沒有抓到任何有效的動詞資料");
+                document.getElementById("question-verb").innerText = "提醒";
+                document.getElementById("question-form").innerText = "有抓到動詞，但後面好像都沒填日文變化答案喔！";
+                return;
             }
 
             nextQuestion();
         } catch (e) {
             console.error(e);
             document.getElementById("question-verb").innerText = "錯誤！";
-            document.getElementById("question-form").innerText = "資料解析失敗，請確認表格內容是否正確。";
+            document.getElementById("question-form").innerText = "資料解析失敗，請重新整理網頁。";
         }
     }
 
